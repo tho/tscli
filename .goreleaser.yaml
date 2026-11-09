@@ -1,0 +1,40 @@
+# GoReleaser configuration for tscli
+# https://goreleaser.com
+
+version: 2
+
+project_name: tscli
+
+before:
+  hooks:
+    - go mod tidy -diff
+
+builds:
+  - main: ./cmd/tscli
+    flags:
+      - -trimpath
+    env:
+      - CGO_ENABLED=0
+    goarch:
+      - amd64
+      - arm64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: ["binary"]
+    name_template: "{{ .Binary }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs.*:"
+      - "^test.*:"
+
+release:
+  mode: replace
+  replace_existing_artifacts: true
+  prerelease: auto

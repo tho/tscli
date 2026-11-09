@@ -1,0 +1,5 @@
+version: v2.15.0
+plugins:
+  - module: github.com/tho/callorder
+    import: github.com/tho/callorder/plugin
+    version: v0.1.2

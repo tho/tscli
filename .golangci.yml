@@ -1,0 +1,437 @@
+version: "2"
+
+# Strictest config within reason: every linter on, every setting at its
+# tightest value. Agents write code against this. Written for golangci-lint
+# v2.15 or later; an upgrade may add linters that fail "make lint", which is
+# accepted and fixed forward.
+#
+# The yardstick for every exception: a check is off only if it contradicts
+# idiomatic Go, is opinion rather than quality, or is a subset of another
+# enabled check. Each exception names its reason.
+#
+# Options the docs flag as false-positive-prone stay at their defaults.
+# Numeric thresholds stay at their defaults unless the docs recommend otherwise.
+
+run:
+  issues-exit-code: 2
+  modules-download-mode: readonly
+  relative-path-mode: gomod
+  allow-parallel-runners: true
+
+linters:
+  default: all
+
+  disable:
+    # Contradict idiomatic Go.
+    - noinlineerr      # forbids `if err := f(); err != nil`
+    - varnamelen       # fights short names in short scopes
+    - err113           # demands a sentinel error for every dynamic error
+    - exhaustruct      # zero values are the Go default
+    - exhaustruct_v5
+    - mnd              # cannot tell a magic number from a self-explaining literal; goconst catches repetition
+
+    # Opinion, not quality.
+    - testpackage      # internal tests are legitimate; the package boundary is a design choice
+    - tagalign         # sorting and padding keys inside struct tags is cosmetic churn
+    - tagliatelle      # tag case is dictated by the wire format, not by style
+    - ireturn          # returning an interface is a design choice; constructors and factories do it deliberately
+
+    # Overlap: another enabled linter covers this better.
+    - cyclop           # gocyclo
+    - funlen           # gocyclo (branching) and gocognit (nesting)
+    - nonamedreturns   # CONTRADICTS revive's confusing-results
+    - maintidx         # gocyclo and gocognit, same as funlen
+    - nlreturn         # wsl_v5 return/branch checks
+    - whitespace       # wsl_v5 leading/trailing-whitespace checks
+    - forcetypeassert  # errcheck check-type-assertions
+    - copyloopvar      # modernize forvar
+    - intrange         # modernize rangeint
+
+    # Deprecated; replacement stays enabled.
+    - gomodguard       # -> gomodguard_v2
+    - wsl              # -> wsl_v5
+
+  settings:
+    custom:
+      callorder:
+        type: module
+        description: Require depth-first call order within Go files.
+        settings:
+          init-first: true
+
+    decorder:
+      disable-init-func-first-check: false
+
+    depguard:
+      # Matching is by prefix; a trailing $ means exact. depguard checks only the
+      # nearest entry sorted below the import, so entries must not nest inside
+      # one another (deny `tailscale.com/` and `tailscale.com/foo` would shadow).
+      rules:
+        main:
+          list-mode: lax   # allow entries override a deny prefix that contains them
+          allow:
+            - tailscale.com/client/tailscale/v2
+          deny:
+            - pkg: io/ioutil
+              desc: deprecated; use io and os
+            - pkg: github.com/pkg/errors
+              desc: use fmt.Errorf with %w and the errors package
+            - pkg: golang.org/x/net/context
+              desc: use context
+            - pkg: tailscale.com/
+              desc: only the API client tailscale.com/client/tailscale/v2; the main tailscale.com module pulls in the whole daemon
+            - pkg: log$
+              desc: use the *slog.Logger Kong binds (stderr); stdout is reserved for JSON output
+            - pkg: flag$
+              desc: Kong owns argument parsing
+            - pkg: math/rand$
+              desc: use math/rand/v2, or crypto/rand for anything secret
+            - pkg: os/exec
+              desc: tscli is a pure API client and never shells out
+        tests-only:
+          files:
+            - "!$test"
+          deny:
+            - pkg: github.com/stretchr/testify
+              desc: test-only dependency
+            - pkg: net/http/httptest
+              desc: test-only dependency
+
+    embeddedstructfieldcheck:
+      forbid-mutex: true
+
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+
+    errchkjson:
+      check-error-free-encoding: true
+      report-no-exported: true
+
+    exhaustive:
+      check:
+        - switch
+        - mapliteral
+        - typeswitch
+
+    funcorder:
+      struct-method: false  # a private helper reads best right below its caller
+
+    forbidigo:
+      analyze-types: true
+
+    gochecksumtype:
+      default-signifies-exhaustive: false
+      include-shared-interfaces: true
+
+    gocognit:
+      min-complexity: 20  # default 30; docs recommend 10-20
+
+    gocyclo:
+      min-complexity: 20  # default 30; docs recommend 10-20
+
+    goconst:
+      ignore-tests: true   # repeated fixture literals are the test, not a constant
+      numbers: true
+      find-duplicates: true
+      eval-const-expressions: true
+
+    gocritic:
+      enable-all: true
+      disabled-checks:
+        - rangeValCopy   # demands pointers for any struct over 128 bytes; hurts readability for no measured gain
+        - hugeParam      # same, at 80 bytes
+        - unnamedResult  # duplicate of revive's confusing-results
+        - whyNoLint      # nolintlint require-explanation
+        - paramTypeCombine # revive enforce-repeated-arg-type-style
+        - importShadow   # revive import-shadowing
+        - builtinShadow  # predeclared shadow mode
+        - tooManyResultsChecker # revive function-result-limit is stricter
+        - builtinShadowDecl # predeclared declare mode
+        - captLocal      # revive unexported-naming also covers non-params
+        - caseOrder      # staticcheck SA4020
+        - commentFormatting # revive comment-spacings
+        - defaultCaseOrder # staticcheck ST1015
+        - deferInLoop    # revive defer covers every loop kind
+        - dupBranchBody  # revive identical-branches
+        - dupImport      # staticcheck ST1019
+        - dupSubExpr     # staticcheck SA4000
+        - dynamicFmtString # govet printf and staticcheck SA1006
+        - equalFold      # staticcheck SA6005
+        - exposedSyncMutex # embeddedstructfieldcheck forbid-mutex
+        - externalErrorReassign # reassign with pattern .*
+        - ifElseChain    # staticcheck QF1003
+        - octalLiteral   # gofumpt rewrites to 0o
+        - preferFprint   # staticcheck QF1012
+        - redundantSprint # staticcheck S1039
+        - singleCaseSwitch # revive unnecessary-stmt
+        - todoCommentWithoutDetail # godox forbids the comment altogether
+        - typeDefFirst   # decorder dec-order puts all funcs after all types
+        - typeSwitchVar  # staticcheck S1034
+        - yodaStyleExpr  # staticcheck ST1017
+
+    godoclint:
+      default: all
+      options:
+        max-len:
+          length: 120    # match lll
+
+    godot:
+      scope: toplevel  # default checks only declaration comments; `all` would police inline comments
+
+    gomoddirectives:
+      exclude-forbidden: true
+      go-debug-forbidden: true
+
+    gosec:
+      excludes:
+        - G104           # errcheck owns unhandled errors
+      config:
+        global:
+          nosec: true    # one suppression mechanism: nolint
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # churns field order for no measurable gain
+
+    iface:
+      enable:
+        - identical
+        - unused
+        - opaque
+        - unexported
+        - unusedmethod
+
+    iotamixing:
+      report-individual: true
+
+    misspell:
+      locale: US
+
+    modernize:
+      disable:
+        - plusbuild      # revive redundant-build-tag also covers version and filename tags
+        - testingcontext # usetesting also covers temp dirs, env, and chdir
+
+    nakedret:
+      max-func-lines: 0  # never; gofumpt clothe-returns agrees
+
+    nilnil:
+      only-two: false
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+    paralleltest:
+      check-cleanup: true
+
+    perfsprint:
+      loop-other-ops: true
+
+    predeclared:
+      mode:
+        - shadow
+        - declare
+
+    reassign:
+      patterns:
+        - ".*"
+
+    revive:
+      severity: error
+      enable-all-rules: true
+      directives:
+        - name: specify-disable-reason
+        - name: specify-disable-rule
+      rules:
+        - name: add-constant
+          disabled: true          # goconst and mnd own this
+        - name: cyclomatic
+          disabled: true          # gocyclo owns this
+        - name: cognitive-complexity
+          disabled: true          # gocognit owns this
+        - name: line-length-limit
+          disabled: true          # lll owns this
+        - name: function-length
+          disabled: true          # gocyclo and gocognit own this
+        - name: empty-lines
+          disabled: true          # wsl_v5 owns this
+        - name: unchecked-type-assertion
+          disabled: true          # errcheck owns this
+        - name: unhandled-error
+          disabled: true          # errcheck owns this
+        - name: max-control-nesting
+          disabled: true          # gocognit owns this
+        - name: max-public-structs
+          disabled: true
+        # Subsets of govet, staticcheck, modernize, or a dedicated linter.
+        - name: atomic
+          disabled: true          # govet atomic
+        - name: bare-return
+          disabled: true          # nakedret
+        - name: bool-literal-in-expr
+          disabled: true          # staticcheck S1002
+        - name: context-keys-type
+          disabled: true          # staticcheck SA1029
+        - name: dot-imports
+          disabled: true          # staticcheck ST1001
+        - name: duplicated-imports
+          disabled: true          # staticcheck ST1019
+        - name: error-naming
+          disabled: true          # errname
+        - name: error-return
+          disabled: true          # staticcheck ST1008
+        - name: error-strings
+          disabled: true          # staticcheck ST1005
+        - name: errorf
+          disabled: true          # staticcheck S1028
+        - name: identical-ifelseif-conditions
+          disabled: true          # staticcheck SA4014
+        - name: package-comments
+          disabled: true          # godoclint pkg-doc and require-pkg-doc
+        - name: package-naming
+          disabled: true          # staticcheck ST1003
+        - name: receiver-naming
+          disabled: true          # staticcheck ST1006 and ST1016
+        - name: redefines-builtin-id
+          disabled: true          # predeclared
+        - name: string-of-int
+          disabled: true          # govet stringintconv
+        - name: time-equal
+          disabled: true          # staticcheck QF1009
+        - name: time-naming
+          disabled: true          # staticcheck ST1011
+        - name: unconditional-recursion
+          disabled: true          # staticcheck SA5007
+        - name: unnecessary-if
+          disabled: true          # staticcheck S1008
+        - name: unreachable-code
+          disabled: true          # govet unreachable
+        - name: use-any
+          disabled: true          # modernize any
+        - name: use-errors-new
+          disabled: true          # perfsprint errorf
+        - name: use-slices-sort
+          disabled: true          # modernize slicessort
+        - name: use-waitgroup-go
+          disabled: true          # modernize waitgroupgo
+        - name: useless-break
+          disabled: true          # revive unnecessary-stmt and staticcheck SA4011
+        - name: var-naming
+          disabled: true          # staticcheck ST1003
+        - name: waitgroup-by-value
+          disabled: true          # govet copylocks
+        - name: nested-structs
+          disabled: true          # anonymous structs for one-use JSON envelopes are idiomatic
+        - name: optimize-operands-order
+          disabled: true          # reorders conditions by guessed cost; hurts readability
+        - name: enforce-map-style
+          arguments: ["literal"]
+        - name: enforce-slice-style
+          arguments: ["literal"]
+        - name: enforce-repeated-arg-type-style
+          arguments: ["short"]  # gofumpt group-params agrees
+        - name: enforce-switch-style
+          arguments: ["allowNoDefault"]  # exhaustive owns enum switches; a default hides new members
+        - name: exported
+          arguments:
+            - check-private-receivers
+            - check-public-interface
+
+    sloglint:
+      no-global: all
+      context: scope   # `all` would demand a ctx even where none exists
+      static-msg: true
+      msg-style: lowercased
+      attr-only: true
+      args-on-sep-lines: true
+
+    staticcheck:
+      checks:
+        - all
+        - -SA9003        # revive empty-block covers every block, not only if/else
+        - -SA9009        # gocheckcompilerdirectives
+        - -ST1000        # godoclint pkg-doc
+        - -ST1012        # errname
+        - -ST1013        # usestdlibvars
+        - -ST1020        # godoclint start-with-name
+        - -ST1021        # godoclint start-with-name
+        - -ST1022        # godoclint start-with-name
+        - -ST1023        # revive var-declaration also drops explicit zero values
+        - -QF1011        # same check as ST1023
+      dot-import-whitelist: []
+
+    testifylint:
+      enable-all: true
+      formatter:
+        require-string-msg: true
+      suite-extra-assert-call:
+        mode: require
+
+    usestdlibvars:
+      time-date-month: true
+      time-weekday: true
+      time-month: true
+      time-layout: true
+      crypto-hash: true
+      default-rpc-path: true
+      sql-isolation-level: true
+      tls-signature-scheme: true
+      constant-kind: true
+
+    usetesting:
+      os-temp-dir: true
+
+    unparam:
+      check-exported: true
+
+    unused:
+      field-writes-are-uses: false
+      generated-is-used: false
+
+  exclusions:
+    generated: strict
+    warn-unused: true  # reports exclusion rules that matched nothing, so stale ones get deleted
+    rules:
+      - path: _test\.go$
+        linters: [dupl]
+        # Table-driven tests share a shape by design; same reasoning as goconst ignore-tests.
+      - source: '^func (Test|Benchmark|Fuzz|Example)'
+        linters: [godoclint]
+        # The name is the documentation; go doc never renders test functions.
+      - source: '`[a-z]+:"'
+        linters: [lll]
+        # Struct tag lines: gofmt column-aligns tags within a field block, so the
+        # length is not the author's choice and the tag cannot be wrapped.
+      - source: '^func '
+        linters: [lll]
+        # Every function declaration line: Kong DI dictates the Run parameter
+        # list and a wrapped signature reads worse than a long one, so the
+        # exemption covers all signatures rather than special-casing Run.
+
+formatters:
+  enable:
+    - gci
+    - gofumpt
+
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule  # read from go.mod; no per-repo prefix needed
+
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+        balance-calls: true
+
+issues:
+  # Defaults hide issues: uniq-by-line reports only the first issue per source
+  # line, and the caps truncate.
+  uniq-by-line: false
+  max-issues-per-linter: 0
+  max-same-issues: 0
