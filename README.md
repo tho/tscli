@@ -6,6 +6,22 @@ CLI for the [Tailscale API v2](https://tailscale.com/api).
 
 Download the latest release for your platform from the [GitHub releases](https://github.com/tho/tscli/releases) page.
 
+The macOS binaries are not notarized, so macOS refuses to open one downloaded
+with a browser. Download with `curl` instead (use `darwin_amd64` on an Intel
+Mac):
+
+```shell
+curl -fsSLo tscli https://github.com/tho/tscli/releases/latest/download/tscli_darwin_arm64
+chmod +x tscli
+```
+
+If you already downloaded it with a browser, remove the quarantine flag before
+the first run:
+
+```shell
+xattr -d com.apple.quarantine ./tscli_darwin_arm64
+```
+
 Or install with Go:
 
 ```shell
