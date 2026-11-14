@@ -30,6 +30,17 @@ const (
 	description     = "CLI for the Tailscale API v2."
 )
 
+// Environment variables that hold credentials. Each may be an op:// reference.
+//
+//nolint:gosec // variable names, not credentials
+const (
+	envAPIKey            = "TSCLI_API_KEY"
+	envOAuthClientID     = "TSCLI_OAUTH_CLIENT_ID"
+	envOAuthClientSecret = "TSCLI_OAUTH_CLIENT_SECRET"
+	envIdentityToken     = "TSCLI_IDENTITY_TOKEN"
+	envTailnet           = "TSCLI_TAILNET"
+)
+
 var (
 	errAborted       = errors.New("aborted")
 	errNoCredentials = errors.New("no authentication credentials, set one of:\n" +
@@ -75,12 +86,14 @@ func (*CLI) Help() string {
 If several are set, TSCLI_API_KEY wins, then the OAuth client secret, then the
 identity token.
 
+These variables and TSCLI_TAILNET may each hold a 1Password secret reference
+(op://vault/item/field), read with the 1Password CLI (op) when a command that
+calls the API starts, before any --yes check.
+
 Tailnet (optional):
 
-	TSCLI_TAILNET    Tailnet ID (for example T1234CNTRL, from the admin console
-	                 General Settings page). Defaults to the credential's own
-	                 tailnet. A legacy tailnet name works only with
-	                 TSCLI_API_KEY.
+	TSCLI_TAILNET    Tailnet ID. Defaults to the credential's own tailnet.
+	                 A legacy tailnet name works only with TSCLI_API_KEY.
 
 With an OAuth client secret, TSCLI_TAILNET is sent to the token endpoint, which
 requires the all scope, so leave it unset for the client's own tailnet. Only an
@@ -187,8 +200,8 @@ func (cli *CLI) AfterApply(kctx *kong.Context) error {
 
 	kctx.BindTo(os.Stdout, (*io.Writer)(nil))
 
-	err := kctx.BindSingletonProvider(func() (*tailscale.Client, error) {
-		client, err := initTailscaleClient()
+	err := kctx.BindSingletonProvider(func(ctx context.Context) (*tailscale.Client, error) {
+		client, err := initTailscaleClient(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -209,38 +222,63 @@ func (cli *CLI) AfterApply(kctx *kong.Context) error {
 	return nil
 }
 
-func initTailscaleClient() (*tailscale.Client, error) {
-	client := &tailscale.Client{}
+type credentialVar struct {
+	name  string
+	value *string
+}
 
-	apiKey := os.Getenv("TSCLI_API_KEY")
-	tailnet := os.Getenv("TSCLI_TAILNET")
-	oauthClientID := os.Getenv("TSCLI_OAUTH_CLIENT_ID")
-	oauthClientSecret := os.Getenv("TSCLI_OAUTH_CLIENT_SECRET")
-	identityToken := os.Getenv("TSCLI_IDENTITY_TOKEN")
+func initTailscaleClient(ctx context.Context) (*tailscale.Client, error) {
+	apiKey := os.Getenv(envAPIKey)
+	tailnet := os.Getenv(envTailnet)
+	oauthClientID := os.Getenv(envOAuthClientID)
+	oauthClientSecret := os.Getenv(envOAuthClientSecret)
+	identityToken := os.Getenv(envIdentityToken)
+
+	var used []credentialVar
+
+	switch {
+	case apiKey != "":
+		used = []credentialVar{{envAPIKey, &apiKey}}
+	case oauthClientID != "" && oauthClientSecret != "":
+		used = []credentialVar{{envOAuthClientID, &oauthClientID}, {envOAuthClientSecret, &oauthClientSecret}}
+	case oauthClientID != "" && identityToken != "":
+		used = []credentialVar{{envOAuthClientID, &oauthClientID}, {envIdentityToken, &identityToken}}
+	case oauthClientID != "" || oauthClientSecret != "" || identityToken != "":
+		return nil, incompleteOAuthError(oauthClientID, oauthClientSecret, identityToken)
+	default:
+		return nil, errNoCredentials
+	}
+
+	for _, c := range append(used, credentialVar{envTailnet, &tailnet}) {
+		value, err := resolveCredential(ctx, c.name, *c.value)
+		if err != nil {
+			return nil, err
+		}
+
+		*c.value = value
+	}
+
+	client := &tailscale.Client{}
 
 	switch {
 	case apiKey != "":
 		client.APIKey = apiKey
-	case oauthClientID != "" && oauthClientSecret != "" && tailnet != "":
+	case oauthClientSecret != "" && tailnet != "":
 		client.Auth = &tailnetOAuth{
 			clientID:     oauthClientID,
 			clientSecret: oauthClientSecret,
 			tailnet:      tailnet,
 		}
-	case oauthClientID != "" && oauthClientSecret != "":
+	case oauthClientSecret != "":
 		client.Auth = &tailscale.OAuth{
 			ClientID:     oauthClientID,
 			ClientSecret: oauthClientSecret,
 		}
-	case oauthClientID != "" && identityToken != "":
+	case identityToken != "":
 		client.Auth = &tailscale.IdentityFederation{
 			ClientID:    oauthClientID,
 			IDTokenFunc: func() (string, error) { return identityToken, nil },
 		}
-	case oauthClientID != "" || oauthClientSecret != "" || identityToken != "":
-		return nil, incompleteOAuthError(oauthClientID, oauthClientSecret, identityToken)
-	default:
-		return nil, errNoCredentials
 	}
 
 	// Empty means the library's "-" default: the credential's own tailnet.
@@ -255,9 +293,9 @@ func incompleteOAuthError(clientID, clientSecret, identityToken string) error {
 	var set []string
 
 	for name, value := range map[string]string{
-		"TSCLI_OAUTH_CLIENT_ID":     clientID,
-		"TSCLI_OAUTH_CLIENT_SECRET": clientSecret,
-		"TSCLI_IDENTITY_TOKEN":      identityToken,
+		envOAuthClientID:     clientID,
+		envOAuthClientSecret: clientSecret,
+		envIdentityToken:     identityToken,
 	} {
 		if value != "" {
 			set = append(set, name)

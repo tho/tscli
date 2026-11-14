@@ -32,6 +32,22 @@ and interactions with other groups.
   routes, nameservers, subscriptions): fetch the current value, then send the
   complete new list.
 
+## Credentials in 1Password
+
+A `TSCLI_*` variable may hold a 1Password secret reference (`op://...`)
+instead of a value. tscli reads it with the 1Password CLI (`op`) when a command
+that calls the API starts, before any `--yes` check, so `--help` and `skill`
+never touch 1Password.
+
+- **Expect one authorization prompt per tscli run** that calls the API. The
+  1Password app asks the human to approve it, so the command waits until they
+  do. Commands that need no API client do not prompt.
+- **Never run `op` yourself**, and never read, print, or export the resolved
+  values. Pass the references through unchanged.
+- **On a resolution error** (the message contains `resolve TSCLI_...`), show
+  the error to the human and ask them to unlock 1Password or sign in
+  (`op signin`), then rerun the command. Do not retry in a loop.
+
 ## Processing JSON output
 
 Parse the output with `jq` for filters, projections, and counts, and with

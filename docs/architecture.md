@@ -208,4 +208,5 @@ Tests use `NewTestHarness`, a capturing `httptest` server behind a real
 in table-driven, parallel subtests. `.golangci.yml` enables every linter and
 uses `depguard` to forbid `log`, `flag`, `os/exec`, and any `tailscale.com/`
 import other than the API client, which enforces the stdout/stderr split and
-the no-shell-out rule mechanically.
+the no-shell-out rule mechanically. The one exclusion is `onepassword.go`,
+which runs `op read` to resolve `op://` credential references.

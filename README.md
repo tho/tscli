@@ -57,6 +57,15 @@ export TSCLI_TAILNET="T1234CNTRL"
 When several credentials are set, the API key wins, then the OAuth client
 secret, then the identity token.
 
+Each of these variables may instead hold a 1Password secret reference, read
+with the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`)
+when a command that calls the API starts:
+
+```shell
+export TSCLI_OAUTH_CLIENT_ID="op://Personal/tscli/client-id"
+export TSCLI_OAUTH_CLIENT_SECRET="op://Personal/tscli/client-secret"
+```
+
 ## Usage
 
 ```shell

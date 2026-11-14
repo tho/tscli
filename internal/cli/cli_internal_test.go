@@ -170,10 +170,109 @@ func logLines(buf *bytes.Buffer) []string {
 
 func TestInitTailscaleClient(t *testing.T) {
 	tests := map[string]struct {
-		env     map[string]string
-		wantErr string
-		check   func(t *testing.T, client *tailscale.Client)
+		env      map[string]string
+		secrets  map[string]string // what fake op prints for each reference
+		wantRefs []string          // references op must read, in order
+		wantErr  string
+		check    func(t *testing.T, client *tailscale.Client)
 	}{
+		"API key from a 1Password reference": {
+			env:      map[string]string{"TSCLI_API_KEY": "op://V/I/key"},
+			secrets:  map[string]string{"op://V/I/key": "tskey-x"},
+			wantRefs: []string{"op://V/I/key"},
+			check: func(t *testing.T, client *tailscale.Client) {
+				t.Helper()
+				assert.Equal(t, "tskey-x", client.APIKey)
+			},
+		},
+		"OAuth with a plain client ID and a referenced secret and tailnet": {
+			env: map[string]string{ //nolint:gosec // test fixture
+				"TSCLI_OAUTH_CLIENT_ID":     "id",
+				"TSCLI_OAUTH_CLIENT_SECRET": "op://V/I/secret",
+				"TSCLI_TAILNET":             "op://V/I/tailnet",
+			},
+			secrets: map[string]string{
+				"op://V/I/secret":  "tskey-c",
+				"op://V/I/tailnet": "TChild",
+			},
+			wantRefs: []string{"op://V/I/secret", "op://V/I/tailnet"},
+			check: func(t *testing.T, client *tailscale.Client) {
+				t.Helper()
+
+				want := &tailnetOAuth{clientID: "id", clientSecret: "tskey-c", tailnet: "TChild"}
+				assert.Equal(t, want, client.Auth)
+				assert.Equal(t, "TChild", client.Tailnet)
+			},
+		},
+		"identity federation with a referenced client ID and token": {
+			env: map[string]string{ //nolint:gosec // test fixture
+				"TSCLI_OAUTH_CLIENT_ID": "op://V/I/id",
+				"TSCLI_IDENTITY_TOKEN":  "op://V/I/jwt",
+			},
+			secrets: map[string]string{
+				"op://V/I/id":  "id-x",
+				"op://V/I/jwt": "jwt-x",
+			},
+			wantRefs: []string{"op://V/I/id", "op://V/I/jwt"},
+			check: func(t *testing.T, client *tailscale.Client) {
+				t.Helper()
+
+				fed, ok := client.Auth.(*tailscale.IdentityFederation)
+				require.True(t, ok, "Auth is %T, want *tailscale.IdentityFederation", client.Auth)
+				assert.Equal(t, "id-x", fed.ClientID)
+
+				token, err := fed.IDTokenFunc()
+				require.NoError(t, err)
+				assert.Equal(t, "jwt-x", token)
+			},
+		},
+		"OAuth with a referenced client ID": {
+			env: map[string]string{
+				"TSCLI_OAUTH_CLIENT_ID":     "op://V/I/id",
+				"TSCLI_OAUTH_CLIENT_SECRET": "secret",
+			},
+			secrets:  map[string]string{"op://V/I/id": "id-x"},
+			wantRefs: []string{"op://V/I/id"},
+			check: func(t *testing.T, client *tailscale.Client) {
+				t.Helper()
+
+				oauth, ok := client.Auth.(*tailscale.OAuth)
+				require.True(t, ok, "Auth is %T, want *tailscale.OAuth", client.Auth)
+				assert.Equal(t, "id-x", oauth.ClientID)
+				assert.Equal(t, "secret", oauth.ClientSecret)
+			},
+		},
+		"plain API key with a referenced tailnet": {
+			env:      map[string]string{"TSCLI_API_KEY": "k", "TSCLI_TAILNET": "op://V/I/tailnet"},
+			secrets:  map[string]string{"op://V/I/tailnet": "TChild"},
+			wantRefs: []string{"op://V/I/tailnet"},
+			check: func(t *testing.T, client *tailscale.Client) {
+				t.Helper()
+				assert.Equal(t, "k", client.APIKey)
+				assert.Equal(t, "TChild", client.Tailnet)
+			},
+		},
+		"references on a losing path are not resolved": {
+			env: map[string]string{ //nolint:gosec // test fixture
+				"TSCLI_API_KEY":             "k",
+				"TSCLI_OAUTH_CLIENT_ID":     "op://V/I/id",
+				"TSCLI_OAUTH_CLIENT_SECRET": "op://V/I/stale",
+				"TSCLI_IDENTITY_TOKEN":      "op://V/I/jwt",
+			},
+			check: func(t *testing.T, client *tailscale.Client) {
+				t.Helper()
+				assert.Equal(t, "k", client.APIKey)
+			},
+		},
+		"incomplete OAuth with a reference fails before 1Password": {
+			env:     map[string]string{"TSCLI_OAUTH_CLIENT_SECRET": "op://V/I/secret"}, //nolint:gosec // test fixture
+			wantErr: "incomplete OAuth credentials (set: TSCLI_OAUTH_CLIENT_SECRET)",
+		},
+		"a failed reference fails the client": {
+			env:      map[string]string{"TSCLI_API_KEY": "op://V/I/missing"},
+			wantRefs: []string{"op://V/I/missing"},
+			wantErr:  "resolve TSCLI_API_KEY from op://V/I/missing",
+		},
 		"API key only": {
 			env: map[string]string{"TSCLI_API_KEY": "k"},
 			check: func(t *testing.T, client *tailscale.Client) {
@@ -283,7 +382,11 @@ func TestInitTailscaleClient(t *testing.T) {
 				t.Setenv(k, v)
 			}
 
-			client, err := initTailscaleClient()
+			refs := fakeOp(t, tt.secrets)
+
+			client, err := initTailscaleClient(t.Context())
+			assert.Equal(t, tt.wantRefs, refs())
+
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				assert.Nil(t, client)

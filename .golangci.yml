@@ -87,7 +87,7 @@ linters:
             - pkg: math/rand$
               desc: use math/rand/v2, or crypto/rand for anything secret
             - pkg: os/exec
-              desc: tscli is a pure API client and never shells out
+              desc: tscli is a pure API client; only onepassword.go runs the 1Password CLI (op)
         tests-only:
           files:
             - "!$test"
@@ -410,6 +410,10 @@ linters:
         # Every function declaration line: Kong DI dictates the Run parameter
         # list and a wrapped signature reads worse than a long one, so the
         # exemption covers all signatures rather than special-casing Run.
+      - path: internal/cli/onepassword(_internal_test)?\.go$
+        linters: [depguard]
+        text: os/exec
+        # The one place tscli shells out: "op read" for op:// credential references.
 
 formatters:
   enable:
