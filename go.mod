@@ -5,9 +5,9 @@ go 1.27.4
 require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/stretchr/testify v1.11.1
-	golang.org/x/oauth2 v0.37.0
-	golang.org/x/sync v0.24.0
-	golang.org/x/term v0.47.0
+	golang.org/x/oauth2 v0.38.0
+	golang.org/x/sync v0.25.0
+	golang.org/x/term v0.48.0
 	// TODO: pinned to main for the tailnets list totalCount decode fix (broken in
 	// v2.12.0, fixed by https://github.com/tailscale/tailscale-client-go-v2/pull/117).
 	// Switch back to the next tagged release once it is out.
@@ -17,7 +17,7 @@ require (
 require (
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/pmezard/go-difflib v1.0.0 // indirect
-	github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	github.com/tailscale/hujson v0.0.0-20261128205455-cb690bbf4833 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
