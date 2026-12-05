@@ -1,6 +1,6 @@
 # tscli Architecture
 
-tscli is a thin, uniform shell around `tailscale.com/client/tailscale/v2`.
+tscli is a thin, uniform wrapper around `tailscale.com/client/tailscale/v2`.
 Every subcommand maps to one library call, and the library owns URLs, auth
 headers, and response decoding. This document records the patterns the code
 follows so that new commands fit in without re-deriving them. Day-to-day
