@@ -7,7 +7,9 @@ CLI for the [Tailscale API v2](https://tailscale.com/api).
 Download the latest release for your platform from the [GitHub releases](https://github.com/tho/tscli/releases) page.
 
 The macOS binaries are not notarized, so macOS refuses to open one downloaded
-with a browser. Download with `curl` instead (use `darwin_amd64` on an Intel
+with a browser.
+
+Download with `curl` instead (use `darwin_amd64` on an Intel
 Mac):
 
 ```shell
@@ -47,12 +49,13 @@ export TSCLI_IDENTITY_TOKEN="your-oidc-identity-token"
 
 Commands act on the tailnet that owns the credential. To target an [API-only
 tailnet](https://tailscale.com/docs/features/tailnets-api) created by that
-tailnet, set its tailnet ID. Only an OAuth client secret with the `all` scope
-can reach another tailnet:
+tailnet, set its tailnet ID:
 
 ```shell
 export TSCLI_TAILNET="T1234CNTRL"
 ```
+
+Only an OAuth client secret with the `all` scope can reach another tailnet.
 
 When several credentials are set, the API key wins, then the OAuth client
 secret, then the identity token.
@@ -78,8 +81,7 @@ tscli devices delete n123 --yes   # mutations prompt, --yes skips the prompt
 ## Agent skill
 
 tscli is built to be driven by coding agents from its `--help` output. For
-details that do not fit in help text (processing large JSON output, response
-formats, how to interpret network flow logs), the binary ships a single skill:
+details that do not fit in help text, the binary ships a single skill:
 
 ```shell
 tscli skill install                          # writes ~/.agents/skills/tscli/SKILL.md
@@ -91,14 +93,12 @@ The same file lives in the repository at [skills/tscli/SKILL.md](skills/tscli/SK
 
 ## Development
 
-[AGENTS.md](AGENTS.md) covers the build gate and how to add a command.
-[docs/architecture.md](docs/architecture.md) records the patterns the code
+- [AGENTS.md](AGENTS.md) covers the build gates and how to add commands.
+- [docs/architecture.md](docs/architecture.md) records the patterns the code
 follows.
 
 ## Releasing
 
 1. On an up-to-date `main`, run `make check`.
-2. Tag and push: `git tag -a v0.1.0 -m v0.1.0 && git push origin v0.1.0`. The
-   release workflow checks that the tag is on `main`, runs `make check`, and
-   publishes the GitHub release with GoReleaser.
+2. Tag and push: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
 3. Download a release binary and check that `tscli --version` prints the tag.
