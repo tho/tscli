@@ -4,7 +4,8 @@ tscli is a thin, uniform wrapper around `tailscale.com/client/tailscale/v2`.
 Every subcommand maps to one library call, and the library owns URLs, auth
 headers, and response decoding. This document records the patterns the code
 follows so that new commands fit in without re-deriving them. Day-to-day
-rules (help tiers, prose style, how to add a group) live in `AGENTS.md`.
+rules (help text, prose style, build, commit, and release rules) live in
+`AGENTS.md`.
 
 ## Command tree
 
@@ -186,7 +187,7 @@ A few commands make more than one library call and merge the results:
 
 ## Documentation
 
-The Help System section of `AGENTS.md` defines the three documentation tiers
+The Help text rules in `AGENTS.md` define the three documentation tiers
 (`help:""` tag, `Help()` method, `skills/tscli/SKILL.md`) and what goes in
 each.
 

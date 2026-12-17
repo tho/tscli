@@ -93,7 +93,7 @@ The same file lives in the repository at [skills/tscli/SKILL.md](skills/tscli/SK
 
 ## Development
 
-- [AGENTS.md](AGENTS.md) covers the build gates and how to add commands.
+- [AGENTS.md](AGENTS.md) covers the build gates, commit rules, and help text rules.
 - [docs/architecture.md](docs/architecture.md) records the patterns the code
 follows.
 
