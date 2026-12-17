@@ -28,9 +28,11 @@ and interactions with other groups.
 - **Output** is JSON on stdout. Logs, confirmation prompts, and errors go to
   stderr.
 - **Mutations take `--yes`.** Pass it only when the user intends the change.
-- **`set-*` is read-modify-write.** Each one replaces the whole value (tags,
-  routes, nameservers, subscriptions): fetch the current value, then send the
-  complete new list.
+- **List setters replace, they do not merge.** Commands such as
+  `devices set-tags`, `devices set-subnet-routes`, `dns set-nameservers`, and
+  `webhooks update` (subscriptions) replace the whole list: fetch the current
+  value, then send the complete new list. `devices set-posture-attribute` sets
+  one key and leaves the others. A command's `--help` says which it does.
 
 ## Credentials in 1Password
 
@@ -184,9 +186,6 @@ Each entry:
 - `proto`: 1 ICMP, 6 TCP, 17 UDP, 58 ICMPv6, 99 TSMP (messages Tailscale
   itself exchanges between nodes, such as `tailscale ping --tsmp` and ACL
   rejection notices).
-- `100.100.100.100` and `fd7a:115c:a1e0::53` are Tailscale's built-in MagicDNS
-  addresses, not a device. Recent clients skip that traffic, but older clients
-  may log it in `virtualTraffic`: exclude those entries.
 
 ### Perspective and mirrors
 
@@ -224,11 +223,11 @@ leaves no entry at the receiver, but the sender still counts its attempt as
 `rx`, and no mirror also fits a peer that is offline or does not report, so
 treat it as a lead, not proof.
 
-Only `nodeId` and `logged` are verified by the Tailscale service. Everything
-else is reported by the node, and a compromised node can forge it. Compare a
-node's entries with the mirrors its peers logged: a mismatch between a
-trusted node (a production server) and a less trusted one (a laptop) is a
-lead for investigation.
+Only `nodeId` and `logged` come from the Tailscale service: it verifies
+`nodeId` and sets `logged`. Everything else is reported by the node, and a
+compromised node can forge it. Compare a node's entries with the mirrors its
+peers logged: a mismatch between a trusted node (a production server) and a
+less trusted one (a laptop) is a lead for investigation.
 
 ### Traffic arrays
 
