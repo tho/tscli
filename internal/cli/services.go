@@ -86,6 +86,8 @@ func (*SetServiceCmd) Help() string {
 		"any field not passed is reset, including annotations. Ports take the form tcp:<port>, for " +
 		"example tcp:443. Only tcp is supported. Tags get the tag: prefix when it is missing " +
 		"(and an upper-case TAG: is lowered).\n\n" +
+		"This command cannot send serviceType or config. If \"get\" shows either field, replacing the " +
+		"service may clear it.\n\n" +
 		"On create, leave --addrs empty to let Tailscale allocate addresses, or pass a single IPv4. " +
 		"On update, pass the existing IPv4 and IPv6 from \"get\". The IPv4 can change but the IPv6 cannot. " +
 		"The name must not match any machine name in the tailnet."
