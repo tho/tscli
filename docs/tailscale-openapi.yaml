@@ -3021,11 +3021,15 @@ paths:
                   example: member
                   description: |
                     The role of the user. Learn more about [user roles](/docs/reference/user-roles).
+                    A pending user cannot be made the owner until they are approved.
       responses:
         '200':
           description: Successful operation.
         '400':
           $ref: '#/components/responses/400'
+        '402':
+          description: The tailnet's trial has ended and the user is pending, so they cannot be made the owner.
+          $ref: '#/components/responses/402'
         '403':
           $ref: '#/components/responses/403'
         '404':
@@ -3479,7 +3483,7 @@ paths:
 
         OAuth Scope: `logs:network:read` - required to view the `networkFlowLoggingOn` setting.
 
-        OAuth Scope: `networking_settings:read` - required to view the `httpsCertificates` setting.
+        OAuth Scope: `networking_settings:read` - required to view the `httpsEnabled` setting.
 
         OAuth Scope: `policy_file:read` - required to view the `aclsExternallyManagedOn` & `aclsExternalLink` settings.
       operationId: getTailnetSettings
@@ -3508,7 +3512,7 @@ paths:
 
         OAuth Scope: `logs:network` - required to update the `networkFlowLoggingOn` setting.
 
-        OAuth Scope: `networking_settings` - required to update the `httpsCertificates` setting.
+        OAuth Scope: `networking_settings` - required to update the `httpsEnabled` setting.
 
         OAuth Scope: `policy_file` - required to update the `aclsExternallyManagedOn` & `aclsExternalLink` settings.
       operationId: updateTailnetSettings
@@ -6372,6 +6376,13 @@ components:
         Each Service has a unique name within the tailnet, one IPv4 and one IPv6 address, optional comment, list of ports, 
         and optional tags.
       properties:
+        id:
+          type: string
+          readOnly: true
+          description: |
+            A stable identifier for the Service, assigned by the system. It is unique within the
+            tailnet and, unlike the name, does not change when the Service is renamed.
+          example: vrf411111111CNTRL
         name:
           type: string
           description: The unique name of the Service.
